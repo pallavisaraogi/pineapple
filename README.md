@@ -114,6 +114,8 @@ pineapple model     # which model
 pineapple effort    # how hard it thinks: lower is faster, higher is more thorough
 ```
 
+Changes apply from the next review, with no restart needed. A paused review starts over on the AI you switched to.
+
 ## Use an API key instead of your account
 
 By default, Pineapple uses the account you're already logged in with in Claude Code or Codex. To use an API key instead (yours or your organization's):
@@ -142,7 +144,7 @@ You get a notification whenever a new critical or high alert appears.
 - **It's careful.** It never force-pushes, never pushes to `main`, and only merges when you ask.
 - **Public repos:** keep `address` off there, or ignore those repos, because anyone can leave a comment.
 - **It doesn't start on its own.** After you restart your computer, run `pineapple awake` again. If your computer sleeps while Pineapple has nothing to do, Pineapple goes to sleep too.
-- **Usage limits:** if Claude Code or Codex runs out of usage, Pineapple tells you once, waits for it to reset, then carries on where it left off.
+- **Usage limits:** if Claude Code or Codex runs out of usage, Pineapple tells you once, waits for it to reset, then carries on where it left off. To keep going meanwhile, switch to the other AI: `pineapple engine claude` (or `codex`).
 - **Try things safely:** add `--dry` to see what would happen without changing anything, for example `pineapple merge my-repo 42 --dry`.
 - **Mac:** `brew install terminal-notifier` makes notifications clickable.
 - **Windows:** run `git config --global core.longpaths true` once.

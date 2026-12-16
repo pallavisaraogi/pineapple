@@ -356,7 +356,7 @@ async function main(argv) {
       if (err) return fail(err);
       c.engine = e;
       if (e === 'codex') { c.codexModel = m; c.codexEffort = ef; } else { c.model = m; c.effort = ef; }
-      L.saveConfig(c); say(`🍍 engine: ${label(c)} (from the next run on)`);
+      L.saveConfig(c); say(`🍍 engine: ${label(c)} (from the next run on, no restart needed)`);
       return L.has(e) || say(`   heads-up: ${e} isn't installed: ${hint(e)}`);
     }
     case 'model': case 'effort': {   // the current engine's model / effort
@@ -365,7 +365,7 @@ async function main(argv) {
         if (!rest[0]) { say(`🍍 ${c.engine} model: ${m}`); return pick('model', m, await models(c.engine)); }
         const err = await checkModel(c.engine, rest[0]);
         if (err) return fail(err);
-        c[cx ? 'codexModel' : 'model'] = rest[0]; L.saveConfig(c); say(`🍍 ${c.engine} model set to ${rest[0]} (from the next run on)`);
+        c[cx ? 'codexModel' : 'model'] = rest[0]; L.saveConfig(c); say(`🍍 ${c.engine} model set to ${rest[0]} (from the next run on, no restart needed)`);
         const warn = await checkEffort(c.engine, rest[0], e);
         return warn && say(`   heads-up: ${warn}; set it with pineapple effort`);
       }
@@ -373,7 +373,7 @@ async function main(argv) {
       const err = await checkEffort(c.engine, m, rest[0]);
       if (err) return fail(err);
       c[cx ? 'codexEffort' : 'effort'] = rest[0]; L.saveConfig(c);
-      return say(`🍍 ${c.engine} effort set to ${rest[0]} (from the next run on)`);
+      return say(`🍍 ${c.engine} effort set to ${rest[0]} (from the next run on, no restart needed)`);
     }
     case 'frequency': {
       let [what, dur] = rest;

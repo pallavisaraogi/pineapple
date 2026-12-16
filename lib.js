@@ -281,25 +281,25 @@ const codexWhy = stream => [...new Set(stream.split('\n').map(l => {
 
 // A usage limit (Codex's 5-hour or weekly limit, Claude's session limit, an API key's rate limit) makes every run
 // fail at once until it resets. You're told once; AI work then waits, and aiReady checks every 15 minutes.
+// Switching to the other AI (pineapple engine) ends the wait at once.
 const LIMIT = /usage limit|rate.?limit|hit your (\w+ )?limit|limit reached|quota/i;
-let limitUntil = 0, limitHit = false;
+let limit = null;   // { engine, until } while that AI's usage limit lasts
 function result(engine, code, out, text) {
   const lines = code ? text.split('\n').map(s => s.trim()).filter(Boolean) : [];
   const hit = lines.find(l => LIMIT.test(l)), why = hit || lines.pop() || '';
   if (hit) {
-    limitUntil = Date.now() + 15 * 60e3;
-    if (!limitHit) {
+    if (limit?.engine !== engine) {
       const name = engine === 'codex' ? 'Codex' : 'Claude Code', when = /\b(?:try again|resets?)\b[^.(·|]*/i.exec(hit)?.[0].trim();
       log('', `${name} hit its usage limit: ${hit}`);
       notify(`⏸ ${name} hit its usage limit${when ? ` (${when})` : ''}. Pineapple waits, then carries on where it left off.`);
     }
-    limitHit = true;
-  } else if (!code) limitHit = false;
+    limit = { engine, until: Date.now() + 15 * 60e3 };
+  } else if (!code && limit?.engine === engine) limit = null;
   return { code, out, why, limited: !!hit };
 }
-async function aiReady() {   // false while a usage limit lasts; every 15 minutes one tiny request checks if it reset
-  if (!limitHit) return true;
-  if (Date.now() < limitUntil) return false;
+async function aiReady() {   // false while the chosen AI's usage limit lasts; every 15 minutes one tiny request checks
+  if (limit?.engine !== config().engine) return true;   // no limit, or you switched to the other AI
+  if (Date.now() < limit.until) return false;
   return !(await ai('Reply with just: OK')).limited;
 }
 

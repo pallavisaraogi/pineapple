@@ -194,10 +194,11 @@ async function pass(oneUrl, dry = false) {
       if (dry) { log('', `would ${p.last === '-' ? 'review' : 're-review'} ${p.url}`); continue; }
 
       while (jobs.size >= PAR) await Promise.race(jobs);
-      // Continue a paused review if one is saved for this same commit (at most 3 times); otherwise start fresh.
-      const s = sessions().find(x => x.wt === wt);
+      // Continue a paused review if one is saved for this same commit and AI (at most 3 times); otherwise start fresh,
+      // on the AI you switched to if you did.
+      const s = sessions().find(x => x.wt === wt), engine = (L.lines(`${wt}.id`)[0] || '').split(' ')[0];
       let resume = null;
-      if (s && fs.existsSync(wt) && L.lines(`${wt}.id`).length && s.head === p.head && s.tries < 3) resume = s;
+      if (s && fs.existsSync(wt) && engine === c.engine && s.head === p.head && s.tries < 3) resume = s;
       else {
         fs.rmSync(`${wt}.session`, { force: true }); fs.rmSync(`${wt}.id`, { force: true });
         try { await L.worktree(dir, wt, ['--detach', wt, p.head]); } catch (e) { log(tag, `couldn't create worktree: ${e.message}`); continue; }
