@@ -133,8 +133,9 @@ Write ${replies}: a JSON array of {"thread": "<THREAD id>", "body": "<reply>"}. 
 
 The last line of your reply must be exactly: ADDRESSED: <a> fixed, <b> replied, <c> skipped`;
 
-      const { code, out } = await L.ai(prompt, { cwd: wt });
+      const { code, out, limited } = await L.ai(prompt, { cwd: wt });
       log(tag, out.trim().split('\n').slice(-3).join('\n'));
+      if (limited) { log(tag, 'paused until the usage limit resets (not counted as a try)'); continue; }
       const summary = (/^ADDRESSED: (.*)$/.exec(out.trim().split('\n').pop().trim()) || [])[1];
       if (code !== 0 || !summary) {
         L.append(FAILED, todo.map(t => t.key).join('\n'));   // retried on the next passes, 3 tries in all

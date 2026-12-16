@@ -106,7 +106,7 @@ The last line of your reply must be exactly one of: 'VERDICT: CLEAN' (no new fin
     const st = (await run('gh', ['pr', 'view', p.url, '--json', 'state', '-q', '.state'])).out.trim();
     if ((st === 'MERGED' || st === 'CLOSED') && child) { stopped = true; clearInterval(timer); L.killTree(child.pid); }
   }, 60e3);
-  const { code, out } = await L.ai(msg, { cwd: wt, idFile: `${wt}.id`, onSpawn: ch => { child = ch; } });
+  const { code, out, why, limited } = await L.ai(msg, { cwd: wt, idFile: `${wt}.id`, onSpawn: ch => { child = ch; } });
   clearInterval(timer);
   const cleanup = async () => {
     fs.rmSync(`${wt}.session`, { force: true }); fs.rmSync(`${wt}.id`, { force: true });
@@ -117,9 +117,13 @@ The last line of your reply must be exactly one of: 'VERDICT: CLEAN' (no new fin
     notify(`${pr}: merged/closed mid-review, stopped (nothing posted)`, p.url);
     return cleanup();
   }
+  if (limited) {   // the AI's usage limit (you've been told): this try doesn't count, the review continues once it resets
+    if (resume) fs.writeFileSync(`${wt}.session`, `${p.head} - ${start} ${resume.tries} ${p.url}\n`);
+    return log(tag, 'paused until the usage limit resets, worktree + session kept');
+  }
   if (code !== 0) {
     log(tag, `${out.trim().split('\n').slice(-3).join('\n')}\ninterrupted, worktree + session kept, next run continues it`);
-    return notify(`${pr}: review interrupted, continues on the next pass`, p.url);
+    return notify(`${pr}: review interrupted${why ? ` (${why})` : ''}, continues on the next pass`, p.url);
   }
   log(tag, out.trim().split('\n').slice(-3).join('\n'));
   L.append(DONE, `${p.url}@${p.head}`);
@@ -154,6 +158,7 @@ async function pass(oneUrl, dry = false) {
   const extras = [];
   if (!oneUrl && !dry) {
     await require('./alerts').check().catch(e => log('alerts', e.message));   // real work at most once per alertsEvery
+    if (!(await L.aiReady())) return;   // the AI's usage limit hasn't reset yet: reviews and comment fixes wait
     // Review comments on MY open PRs: fixed and pushed in the background, alongside the reviews below.
     if (c.address) extras.push(require('./address').run().catch(e => log('address', e.message)));
   }

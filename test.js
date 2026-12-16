@@ -30,6 +30,12 @@ const { parseRef } = require('./pineapple');
   assert.strictEqual(L.human(86400), '1d');
   assert.ok(isNaN(L.seconds('5x')));
 
+  // why an AI run failed, and whether it was the account's usage limit
+  const limit = 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 6:25 PM.';
+  assert.strictEqual(L.codexWhy(`{"type":"thread.started","thread_id":"x"}\nnot json\n{"type":"error","message":"${limit}"}\n{"type":"turn.failed","error":{"message":"${limit}"}}\n`), limit);
+  assert.ok(L.LIMIT.test(limit) && L.LIMIT.test("You've hit your session limit · resets 6pm") && L.LIMIT.test('rate_limit_error'));
+  assert.ok(!L.LIMIT.test('stream disconnected before completion') && !L.LIMIT.test('MCP server unavailable: authentication required'));
+
   // first run creates the settings, with the safe defaults
   const cfg = L.config();
   assert.ok(fs.existsSync(L.CONFIG) && cfg.own && !cfg.approve && !cfg.address);

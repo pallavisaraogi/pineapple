@@ -214,7 +214,8 @@ function saveKey(engine, key) {   // '' = back to the personal login
 const keyEnv = (engine, key = keys()[engine]) => key ? { [KEY_ENV[engine]]: key } : undefined;
 
 // ---------- the AI engine ----------
-// ai(prompt, {cwd, idFile, onSpawn}) -> {code, out}: runs Claude Code or Codex unattended, prompt on stdin.
+// ai(prompt, {cwd, idFile, onSpawn}) -> {code, out, why, limited}: runs Claude Code or Codex unattended, prompt on
+// stdin. On failure, why is the reason in one line, and limited says it was the account's usage limit.
 // idFile holds "<engine> <session id>": if it exists the session is resumed on the engine that started it,
 // otherwise a new session's id is written there, so an interrupted review can continue later.
 // Claude runs in auto permission mode. Codex runs sandboxed: it can write the current folder, temp, package caches
@@ -232,7 +233,7 @@ async function ai(prompt, { cwd = HOME, idFile, onSpawn } = {}) {
     if (id) a.push('--resume', id);
     else if (idFile) { id = crypto.randomUUID(); fs.writeFileSync(idFile, `claude ${id}\n`); a.push('--session-id', id); }
     const r = await run('claude', a, { cwd, input: prompt, env, onSpawn });
-    return { code: r.code, out: r.out + (r.code ? r.err : '') };
+    return result(engine, r.code, r.out + (r.code ? r.err : ''), `${r.out}\n${r.err}`);
   }
 
   // Codex makes git folders read-only, even a worktree's (it lives in the clone's .git); listing them as
@@ -270,11 +271,40 @@ async function ai(prompt, { cwd = HOME, idFile, onSpawn } = {}) {
   });
   let out = '';
   try { out = fs.readFileSync(last, 'utf8'); fs.rmSync(last); } catch {}
-  return { code: r.code, out: out + (r.code ? r.err : '') };
+  const why = r.code ? codexWhy(r.out) : '';
+  return result(engine, r.code, out + (r.code ? `${r.err}\n${why}` : ''), why);
+}
+// Why a Codex run failed: the error events in its JSON stream (its stderr is mostly MCP start-up noise).
+const codexWhy = stream => [...new Set(stream.split('\n').map(l => {
+  try { const e = JSON.parse(l); return e.type === 'error' ? e.message : e.type === 'turn.failed' ? e.error?.message : ''; } catch { return ''; }
+}).filter(Boolean))].join('\n');
+
+// A usage limit (Codex's 5-hour or weekly limit, Claude's session limit, an API key's rate limit) makes every run
+// fail at once until it resets. You're told once; AI work then waits, and aiReady checks every 15 minutes.
+const LIMIT = /usage limit|rate.?limit|hit your (\w+ )?limit|limit reached|quota/i;
+let limitUntil = 0, limitHit = false;
+function result(engine, code, out, text) {
+  const lines = code ? text.split('\n').map(s => s.trim()).filter(Boolean) : [];
+  const hit = lines.find(l => LIMIT.test(l)), why = hit || lines.pop() || '';
+  if (hit) {
+    limitUntil = Date.now() + 15 * 60e3;
+    if (!limitHit) {
+      const name = engine === 'codex' ? 'Codex' : 'Claude Code', when = /\b(?:try again|resets?)\b[^.(·|]*/i.exec(hit)?.[0].trim();
+      log('', `${name} hit its usage limit: ${hit}`);
+      notify(`⏸ ${name} hit its usage limit${when ? ` (${when})` : ''}. Pineapple waits, then carries on where it left off.`);
+    }
+    limitHit = true;
+  } else if (!code) limitHit = false;
+  return { code, out, why, limited: !!hit };
+}
+async function aiReady() {   // false while a usage limit lasts; every 15 minutes one tiny request checks if it reset
+  if (!limitHit) return true;
+  if (Date.now() < limitUntil) return false;
+  return !(await ai('Reply with just: OK')).limited;
 }
 
 module.exports = {
   WIN, MAC, HOME, WORK, REPOS, LOG, CONFIG, DEFAULTS, config, saveConfig, has, run, interactive, gh, ghJson, ghList, gql, clone, worktree, dropWorktree,
   login, readPid, lock, unlock, killTree, stamp, daysAgo, sleep, log, logFile, tilde, untilde, lines, append,
-  encodePath, human, seconds, matches, wanted, orgFilter, notify, ai, KEYS, keys, saveKey, keyEnv,
+  encodePath, human, seconds, matches, wanted, orgFilter, notify, ai, aiReady, codexWhy, LIMIT, KEYS, keys, saveKey, keyEnv,
 };
