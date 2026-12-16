@@ -30,7 +30,7 @@ Not sure you have everything? Install Pineapple and run `pineapple setup`. It ch
 ## Install
 
 ```sh
-npm install -g github:<github-user>/pineapple
+npm install -g github:pallavisaraogi/pineapple
 ```
 
 ## Start
