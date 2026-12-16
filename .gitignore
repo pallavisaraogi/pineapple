@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+
+# Never commit secrets or local environment
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+keys.json
