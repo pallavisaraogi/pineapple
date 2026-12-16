@@ -41,7 +41,9 @@ const { parseRef } = require('./pineapple');
   assert.notStrictEqual((await L.run('no-such-command-xyz', [])).code, 0);
   if (L.WIN) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pineapple-shim-'));
-    fs.writeFileSync(path.join(dir, 'echoargs.cmd'), '@node -e "console.log(JSON.stringify(process.argv.slice(1)))" %*\r\n');
+    // shaped like npm's own shims (how claude and codex are installed): a .cmd that runs a script file with the args
+    fs.writeFileSync(path.join(dir, 'echoargs.js'), 'console.log(JSON.stringify(process.argv.slice(2)))\n');
+    fs.writeFileSync(path.join(dir, 'echoargs.cmd'), '@node "%~dp0echoargs.js" %*\r\n');
     process.env.PATH = dir + path.delimiter + process.env.PATH;
     const args = ['-c', "writable_roots=['C:\\a b\\.npm','D:\\c']", 'model_reasoning_effort=high', '-'];
     assert.deepStrictEqual(JSON.parse((await L.run('echoargs', args)).out), args);
