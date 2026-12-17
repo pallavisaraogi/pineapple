@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Reviews your GitHub pull requests in the background with Claude Code or Codex",
   "bin": { "pineapple": "pineapple.js" },
-  "files": ["*.js", "claude/"],
+  "files": ["*.js", "claude/", "pineapple.png"],
   "scripts": { "test": "node test.js" },
   "engines": { "node": ">=18" },
   "keywords": ["github", "pull-request", "code-review", "claude", "codex", "bot"]

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -175,23 +176,53 @@ function wanted(c, full, own = false) {   // own: your own PRs ignore the `repos
 const orgFilter = c => c.orgs.map(o => `org:${o}`).join(' ');
 
 // ---------- notifications ----------
-function notify(msg, url) {
+// With the pineapple icon. macOS takes a notification's icon from the app that sends it, so on a Mac Pineapple sends
+// through Pineapple.app, its own copy of terminal-notifier with that icon (what terminal-notifier's README suggests).
+// `pineapple awake` makes it. Without it, or until you allow it: plain terminal-notifier, then AppleScript.
+const ICON = path.join(__dirname, 'pineapple.png');
+const MAC_APP = path.join(HOME, 'Pineapple.app'), MAC_BIN = path.join(MAC_APP, 'Contents', 'MacOS', 'terminal-notifier');
+let macApp = true;   // false after it timed out: macOS is still waiting for you to allow it
+function pineappleApp() {   // makes Pineapple.app if it's missing -> true if it did (macOS then asks you once to allow it)
+  if (!MAC || fs.existsSync(MAC_BIN)) return false;
+  try {
+    // Homebrew's terminal-notifier is a script that runs …/terminal-notifier.app/Contents/MacOS/terminal-notifier
+    const tn = fs.realpathSync((process.env.PATH || '').split(':').map(d => path.join(d, 'terminal-notifier')).find(f => fs.existsSync(f)));
+    const src = /^(.*?\.app)\//.exec(tn)?.[1] || /(\/[^"'\s]+?\.app)\/Contents\/MacOS\//.exec(fs.readFileSync(tn, 'utf8'))?.[1];
+    const plist = path.join(MAC_APP, 'Contents', 'Info.plist');
+    for (const [cmd, ...a] of [['ditto', src, MAC_APP],
+      ['plutil', '-replace', 'CFBundleIdentifier', '-string', 'local.pineapple.notifier', plist],
+      ['plutil', '-replace', 'CFBundleName', '-string', 'Pineapple', plist],
+      ['sips', '-s', 'format', 'icns', ICON, '--out', path.join(MAC_APP, 'Contents', 'Resources', 'Terminal.icns')],
+      ['codesign', '--force', '--deep', '--sign', '-', MAC_APP],
+      // registered, or macOS won't let it ask for permission
+      ['/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', '-f', MAC_APP]]) {
+      if (spawnSync(cmd, a, { stdio: 'ignore' }).status !== 0) throw new Error(`${cmd} failed`);
+    }
+    return true;
+  } catch { fs.rmSync(MAC_APP, { recursive: true, force: true }); return false; }
+}
+function notify(msg, url, wait = 3e3) {   // wait: for Pineapple.app, whose first notification waits for your OK
   try {
     if (MAC) {
       const a = ['-title', 'Pineapple', '-message', msg, '-group', url || 'pineapple-state'];
       if (url) a.push('-open', url, '-sound', 'default');
+      if (macApp && fs.existsSync(MAC_BIN)) {
+        const r = spawnSync(MAC_BIN, a, { stdio: 'ignore', timeout: wait });
+        if (r.status === 0) return;
+        if (r.status === null) macApp = false;
+      }
       if (spawnSync('terminal-notifier', a, { stdio: 'ignore' }).status === 0) return;
       spawnSync('osascript', ['-e', 'on run a', '-e', 'display notification (item 1 of a) with title "Pineapple"', '-e', 'end run', msg], { stdio: 'ignore' });
     } else if (WIN) {   // a toast; clicking it opens the link
       const x = s => s.replace(/[<>&"']/g, ch => `&#${ch.charCodeAt(0)};`);
-      const xml = `<toast${url ? ` activationType="protocol" launch="${x(url)}"` : ''}><visual><binding template="ToastGeneric"><text>Pineapple</text><text>${x(msg)}</text></binding></visual></toast>`;
+      const xml = `<toast${url ? ` activationType="protocol" launch="${x(url)}"` : ''}><visual><binding template="ToastGeneric"><image placement="appLogoOverride" src="${x(pathToFileURL(ICON).href)}"/><text>Pineapple</text><text>${x(msg)}</text></binding></visual></toast>`;
       const ps = '[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;' +
         '[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]|Out-Null;' +
         `$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('${xml}');` +
         "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))";
       spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { stdio: 'ignore', windowsHide: true });
     } else {
-      spawnSync('notify-send', ['Pineapple', url ? `${msg}\n${url}` : msg], { stdio: 'ignore' });
+      spawnSync('notify-send', ['-i', ICON, 'Pineapple', url ? `${msg}\n${url}` : msg], { stdio: 'ignore' });
     }
   } catch {}   // a missing notifier must never stop a review
 }
@@ -306,5 +337,5 @@ async function aiReady() {   // false while the chosen AI's usage limit lasts; e
 module.exports = {
   WIN, MAC, HOME, WORK, REPOS, LOG, CONFIG, DEFAULTS, config, saveConfig, has, run, interactive, gh, ghJson, ghList, gql, clone, worktree, dropWorktree,
   login, readPid, lock, unlock, killTree, stamp, daysAgo, sleep, log, logFile, tilde, untilde, lines, append,
-  encodePath, human, seconds, matches, wanted, orgFilter, notify, ai, aiReady, codexWhy, LIMIT, KEYS, keys, saveKey, keyEnv,
+  encodePath, human, seconds, matches, wanted, orgFilter, notify, pineappleApp, ai, aiReady, codexWhy, LIMIT, KEYS, keys, saveKey, keyEnv,
 };

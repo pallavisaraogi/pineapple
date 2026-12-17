@@ -146,7 +146,7 @@ You get a notification whenever a new critical or high alert appears.
 - **It doesn't start on its own.** After you restart your computer, run `pineapple awake` again. If your computer sleeps while Pineapple has nothing to do, Pineapple goes to sleep too.
 - **Usage limits:** if Claude Code or Codex runs out of usage, Pineapple tells you once, waits for it to reset, then carries on where it left off. To keep going meanwhile, switch to the other AI: `pineapple engine claude` (or `codex`).
 - **Try things safely:** add `--dry` to see what would happen without changing anything, for example `pineapple merge my-repo 42 --dry`.
-- **Mac:** `brew install terminal-notifier` makes notifications clickable.
+- **Mac:** `brew install terminal-notifier` makes notifications clickable and gives them the pineapple icon. The next `pineapple awake` asks once if "Pineapple" may send notifications: click Allow.
 - **Windows:** run `git config --global core.longpaths true` once.
 
 ## Something not working?

@@ -298,10 +298,15 @@ async function main(argv) {
         await main(['login', c.engine]);
         if (!L.keys()[c.engine] && !(await loggedIn(c.engine))) return fail(`🍍 not waking up: ${NAMES[c.engine]} still isn't logged in`);
       }
+      // Mac, first time: notifications get the pineapple icon once you allow them. Asked before the loop starts, so
+      // nothing else waits on that click.
+      const first = L.pineappleApp();
+      if (first) say('🍍 macOS asks once if "Pineapple" may send notifications: click Allow');
+      L.notify('Awake', null, first ? 60e3 : undefined);
       const fd = fs.openSync(L.LOG, 'a');
       const child = spawn(process.execPath, [__filename, 'loop'], { detached: true, stdio: ['ignore', fd, fd], windowsHide: true, cwd: L.HOME });
       fs.writeFileSync(DAEMON, String(child.pid)); child.unref(); fs.closeSync(fd);
-      L.logFile('awake'); L.notify('Awake');
+      L.logFile('awake');
       return say(`🍍 Pineapple is awake\n${settings(c).join('\n')}\n   change any of it: pineapple setup`);
     }
     case 'sleep': case 'stop': {
